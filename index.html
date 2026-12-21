@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com https://*.trycloudflare.com; base-uri 'none'; form-action 'none'">
+<title>Lumina</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f6f6ff;background:radial-gradient(ellipse at 50% 30%,#241f44,transparent 62%),#0d0e15;font:15px system-ui,sans-serif;display:grid;place-items:center;height:100dvh;text-align:center}
+main{max-width:360px;padding:24px}svg{width:84px;filter:drop-shadow(0 0 21px #7467f780)}h1{font-size:32px;letter-spacing:-1px;margin:16px 0}p{line-height:1.8;color:#c4c1df}
+i{margin:25px auto;display:block;width:156px;overflow:hidden;border-radius:3px;background:#393152}
+i:after{content:"";display:block;background:linear-gradient(100deg,#57cbff,#a176ff);height:3px;width:55%;animation:load 1.35s infinite alternate ease-in-out}
+@keyframes load{from{transform:translateX(-40%)}to{transform:translateX(125%)}}
+button{font:inherit;background:#7551dc;color:white;border:0;border-radius:14px;padding:12px 32px;cursor:pointer} [hidden]{display:none}
+</style></head><body><main>
+<svg viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="a" x1=".3" y1="0" x2=".8" y2="1"><stop stop-color="#64edff"/><stop offset=".5" stop-color="#708bff"/><stop offset="1" stop-color="#ad64f7"/></linearGradient></defs><path fill="url(#a)" d="M34 8h19L34 62h40l-7 18H9z"/><path fill="#c2afff" d="m68 22 4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/></svg>
+<h1>Lumina</h1><p id="msg" role="status">自宅 PC に接続中…</p><i></i><button hidden>再接続</button></main>
+<script>
+'use strict';
+const btn=document.querySelector('button'),msg=document.querySelector('#msg'),bar=document.querySelector('i');
+const bytes=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
+async function get(url,timeout){
+ const abort=new AbortController(),id=setTimeout(()=>abort.abort(),timeout);
+ try{
+   const r=await fetch(url,{signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error'});
+   if(!r.ok)throw Error();return await r.json();
+ }finally{clearTimeout(id)}
+}
+async function openStudio(){
+ if(window.top!==window.self)return;
+ btn.hidden=true;bar.hidden=false;msg.textContent='自宅 PC に接続中…';
+ try{
+  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+  const key=await crypto.subtle.importKey('spki',bytes('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaRM/otnu2NUkdopXyZ0G6bzw6ajaqGHFR0Sq3+u0//d2QUcsy/X2u8I2Pr9x0mOWG+epGBnNuxnTAc73pPgfUQ=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  let address;
+  try{
+    const file=await get('https://api.github.com/repos/kou6630/lumina-remote/contents/endpoint.json?ref=link&v='+nonce,7500);
+    address=JSON.parse(atob(file.content)).origin;
+  }catch{
+    address=(await get('https://raw.githubusercontent.com/kou6630/lumina-remote/link/endpoint.json?v='+nonce,7500)).origin;
+  }
+  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(address))throw Error();
+  const result=await get(address+'/session-check/'+nonce,10000);
+  const data=new TextEncoder().encode('Lumina-v1|'+address+'|'+nonce);
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,bytes(result.signature),data))throw Error();
+  location.replace(address+'/');
+ }catch{
+  bar.hidden=true;btn.hidden=false;msg.textContent='接続できません。PC の Lumina とスマホ接続が ON か確認し、少し待って再接続してください。';
+ }
+}
+btn.onclick=openStudio;openStudio();
+</script></body></html>
