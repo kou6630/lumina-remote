@@ -25,9 +25,9 @@ async function get(url,timeout){
    if(!r.ok)throw Error();return await r.json();
  }finally{clearTimeout(id)}
 }
-async function openStudio(){
+async function openStudio(attempt=0){
  if(window.top!==window.self)return;
- btn.hidden=true;bar.hidden=false;msg.textContent='自宅 PC に接続中…';
+ btn.hidden=true;bar.hidden=false;msg.textContent=attempt?'接続先を再確認中…':'自宅 PC に接続中…';
  try{
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
   const key=await crypto.subtle.importKey('spki',bytes('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaRM/otnu2NUkdopXyZ0G6bzw6ajaqGHFR0Sq3+u0//d2QUcsy/X2u8I2Pr9x0mOWG+epGBnNuxnTAc73pPgfUQ=='),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
@@ -44,8 +44,9 @@ async function openStudio(){
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,bytes(result.signature),data))throw Error();
   location.replace(address+'/');
  }catch{
+  if(attempt<2){setTimeout(()=>openStudio(attempt+1),3500*(attempt+1));return}
   bar.hidden=true;btn.hidden=false;msg.textContent='接続できません。PC の Lumina とスマホ接続が ON か確認し、少し待って再接続してください。';
  }
 }
-btn.onclick=openStudio;openStudio();
+btn.onclick=()=>openStudio();openStudio();
 </script></body></html>
